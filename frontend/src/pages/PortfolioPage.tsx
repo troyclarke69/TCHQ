@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { apiGetJson, apiPostJson } from "../api";
 import { Input, Textarea } from "../components/FormFields";
-import Typewriter from "../components/Typewriter";
 import { initialsFrom, placeholderGradient } from "../lib/placeholder";
 import type { ContactOut, Project } from "../types";
 
@@ -240,13 +239,11 @@ function Header() {
 /* ------------------------------------------------------------------ */
 
 function Hero({ projectCount, techCount }: { projectCount: number | null; techCount: number | null }) {
-  const [typed, setTyped] = useState(false);
-
   return (
     <section id="top" className="scroll-mt-24 pb-20 pt-14 md:pb-28 md:pt-24">
-      <div className="grid items-center gap-12 lg:grid-cols-12">
+      <div>
         <motion.div
-          className="lg:col-span-7"
+          className="max-w-4xl"
           initial="hidden"
           animate="show"
           variants={stagger}
@@ -301,48 +298,6 @@ function Hero({ projectCount, techCount }: { projectCount: number | null; techCo
           </motion.div>
         </motion.div>
 
-        {/* Terminal card */}
-        <motion.div
-          className="lg:col-span-5"
-          initial={{ opacity: 0, y: 24, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.7, delay: 0.25, ease: EASE }}
-        >
-          <div className="frame-ticks overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
-            <div className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]/80" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]/80" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]/80" />
-              <span className="ml-3 font-mono text-xs text-[var(--text-muted)]">~/tchq — zsh</span>
-            </div>
-            <div className="space-y-4 p-5 font-mono text-[13px] leading-relaxed sm:p-6">
-              <TermLine cmd={<Typewriter text="whoami" speed={70} startDelay={700} showCursor={false} onDone={() => setTyped(true)} />}>
-                {typed ? "troy clarke — full-stack developer" : null}
-              </TermLine>
-              <AnimatePresence>
-                {typed ? (
-                  <motion.div className="space-y-4" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.35, delayChildren: 0.3 } } }}>
-                    <motion.div variants={fadeUp}>
-                      <TermLine cmd="cat focus.txt">web apps · data pipelines · cloud infra</TermLine>
-                    </motion.div>
-                    <motion.div variants={fadeUp}>
-                      <TermLine cmd="ls projects/ | wc -l">
-                        <span className="text-[var(--accent)]">{projectCount ?? "…"}</span>
-                      </TermLine>
-                    </motion.div>
-                    <motion.div variants={fadeUp}>
-                      <TermLine cmd="uptime">replies within 1 business day</TermLine>
-                    </motion.div>
-                    <motion.div variants={fadeUp} className="text-[var(--text-muted)]">
-                      <span className="text-[var(--accent)]">❯</span>
-                      <span className="cursor-block" />
-                    </motion.div>
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
-            </div>
-          </div>
-        </motion.div>
       </div>
 
       {/* Stats strip */}
@@ -358,17 +313,6 @@ function Hero({ projectCount, techCount }: { projectCount: number | null; techCo
         <Stat label="response time" value="<24h" />
       </motion.dl>
     </section>
-  );
-}
-
-function TermLine({ cmd, children }: { cmd: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <div>
-      <div className="text-[var(--text-primary)]">
-        <span className="text-[var(--accent)]">❯</span> {cmd}
-      </div>
-      {children ? <div className="mt-1 text-[var(--text-secondary)]">{children}</div> : null}
-    </div>
   );
 }
 
