@@ -262,9 +262,9 @@ function Hero({ projectCount, techCount }: { projectCount: number | null; techCo
             variants={fadeUp}
             className="mt-7 text-balance text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.035em] text-[var(--heading)] sm:text-6xl lg:text-[4.6rem]"
           >
-            I design and build the systems behind the{" "}
+            I build fast, reliable apps — from idea to{" "}
             <span className="relative whitespace-nowrap text-[var(--accent)]">
-              product.
+              production.
               <svg
                 aria-hidden="true"
                 viewBox="0 0 300 12"
