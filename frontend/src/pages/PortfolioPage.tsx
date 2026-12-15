@@ -2,34 +2,27 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { apiGetJson, apiPostJson } from "../api";
-import type { ContactOut } from "../types";
 import { Input, Textarea } from "../components/FormFields";
-import ThemeSwitcher from "../components/ThemeSwitcher";
 import Typewriter from "../components/Typewriter";
-import WaterOverlay from "../components/WaterOverlay";
 import { initialsFrom, placeholderGradient } from "../lib/placeholder";
-import type { Project, Testimonial } from "../types";
+import type { ContactOut, Project } from "../types";
 
-const HERO_HEADING = "I build fast, reliable apps — from idea to production.";
-const HERO_SUBTITLE = "Sharp UX, pragmatic architecture, and measurable outcomes.";
-
-type Api = {
-  projects: Project[];
-  testimonials: Testimonial[];
-};
+const EMAIL = "teclarke@rogers.com";
+const GITHUB = "https://github.com/troyclarke69";
+const LINKEDIN = "https://www.linkedin.com/in/troy-clarke-6752ba9/";
+const SOURCE = "https://github.com/troyclarke69/tchq";
+const RESUME = "/Troy_Clarke_Resume.pdf";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 16 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: EASE } },
+  hidden: { opacity: 0, y: 18 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } },
 };
 
-const staggerGrid = {
+const stagger = {
   hidden: {},
-  show: {
-    transition: { staggerChildren: 0.08, delayChildren: 0.05 },
-  },
+  show: { transition: { staggerChildren: 0.07, delayChildren: 0.05 } },
 };
 
 type TechCount = { tech: string; count: number };
@@ -40,58 +33,28 @@ type TechCount = { tech: string; count: number };
 function techTally(projects: Project[]): TechCount[] {
   const counts = new Map<string, number>();
   for (const p of projects) {
-    for (const t of p.tech) {
-      counts.set(t, (counts.get(t) ?? 0) + 1);
-    }
+    for (const t of p.tech) counts.set(t, (counts.get(t) ?? 0) + 1);
   }
   return [...counts.entries()]
     .map(([tech, count]) => ({ tech, count }))
     .sort((a, b) => b.count - a.count || a.tech.localeCompare(b.tech));
 }
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
 export default function PortfolioPage() {
-  const [data, setData] = useState<Api | null>(null);
+  const [projects, setProjects] = useState<Project[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [contactError, setContactError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
   const [techFilter, setTechFilter] = useState<string | null>(null);
 
   const baseUrl = import.meta.env.VITE_API_PROXY_TARGET || "";
-  // console.log("API base URL:", baseUrl);
-
-  const featured = useMemo(
-    () => (data?.projects ?? []).filter((p) => p.featured),
-    [data],
-  );
-
-  const stack = useMemo(() => techTally(data?.projects ?? []), [data]);
-
-  const visibleProjects = useMemo(() => {
-    const list = data?.projects ?? [];
-    return techFilter ? list.filter((p) => p.tech.includes(techFilter)) : list;
-  }, [data, techFilter]);
-
-  // Selecting the same tag again clears the filter. `scroll` is used when
-  // the click came from the Tech stack section (below the grid), which is
-  // out of view when the filter is applied -- a click on a tag inside a
-  // card that's already visible doesn't need it.
-  function toggleTech(tech: string, opts?: { scroll?: boolean }) {
-    setTechFilter((cur) => (cur === tech ? null : tech));
-    if (opts?.scroll) {
-      document.getElementById("work")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [projects, testimonials] = await Promise.all([
-          apiGetJson<Project[]>(`${baseUrl}/api/projects`),
-          apiGetJson<Testimonial[]>(`${baseUrl}/api/testimonials`),
-        ]);
-        if (!cancelled) setData({ projects, testimonials });
+        const list = await apiGetJson<Project[]>(`${baseUrl}/api/projects`);
+        if (!cancelled) setProjects(list);
       } catch (e) {
         if (!cancelled) setLoadError(e instanceof Error ? e.message : "Error");
       }
@@ -99,385 +62,774 @@ export default function PortfolioPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function onSubmitContact(e: React.FormEvent<HTMLFormElement>) {
+  // Only featured projects are shown publicly; the API's order is kept.
+  // Toggle `featured` in Admin to control what appears here.
+  const ordered = useMemo(() => (projects ?? []).filter((p) => p.featured), [projects]);
+
+  const stack = useMemo(() => techTally(ordered), [ordered]);
+
+  const visible = useMemo(
+    () => (techFilter ? ordered.filter((p) => p.tech.includes(techFilter)) : ordered),
+    [ordered, techFilter],
+  );
+
+  // Selecting the same tag again clears the filter. `scroll` is for clicks
+  // that come from outside the Work section (the Tech stack list).
+  function toggleTech(tech: string | null, opts?: { scroll?: boolean }) {
+    setTechFilter((cur) => (tech === null || cur === tech ? null : tech));
+    if (opts?.scroll) {
+      document.getElementById("work")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  return (
+    <div className="relative min-h-dvh overflow-x-clip bg-[var(--bg)] text-[var(--text-primary)]">
+      {/* Decorative background layers */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[900px] bg-grid" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[700px] bg-glow" />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-noise" />
+
+      <Header />
+
+      <main className="relative mx-auto max-w-6xl px-5 sm:px-8">
+        <Hero projectCount={projects ? ordered.length : null} techCount={projects ? stack.length : null} />
+
+        <Section id="work" index="01" label="work" title="Selected work"
+          aside={
+            projects ? (
+              <span>
+                <span className="text-[var(--text-primary)]">{pad2(visible.length)}</span>
+                <span className="text-[var(--text-muted)]"> / {pad2(ordered.length)} projects</span>
+              </span>
+            ) : null
+          }
+        >
+          {projects && stack.length > 0 ? (
+            <FilterBar stack={stack} active={techFilter} onSelect={(t) => toggleTech(t)} />
+          ) : null}
+
+          <AnimatePresence mode="wait">
+            {loadError ? (
+              <motion.div key="error" {...fadeIn}>
+                <Callout title="Couldn't load projects" body={loadError} />
+              </motion.div>
+            ) : !projects ? (
+              <motion.div key="skeleton" {...fadeIn}>
+                <SkeletonGrid />
+              </motion.div>
+            ) : visible.length === 0 ? (
+              <motion.div key="empty" {...fadeIn}>
+                <p className="font-mono text-sm text-[var(--text-muted)]">
+                  No projects tagged {techFilter}.
+                </p>
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`grid-${techFilter ?? "all"}`}
+                className="grid gap-5 md:grid-cols-2"
+                variants={stagger}
+                initial="hidden"
+                animate="show"
+              >
+                {visible.map((p) => (
+                  <ProjectCard
+                    key={p.id}
+                    p={p}
+                    n={ordered.indexOf(p) + 1}
+                    techFilter={techFilter}
+                    onTechClick={(t) => toggleTech(t)}
+                  />
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </Section>
+
+        {stack.length > 0 ? (
+          <Section id="stack" index="02" label="stack" title="Tech stack"
+            aside={<span className="text-[var(--text-muted)]">{stack.length} tools</span>}
+          >
+            <p className="-mt-4 mb-8 max-w-2xl text-[var(--text-secondary)]">
+              Tallied from the tags on every project above. Select a tool to see the work that uses it.
+            </p>
+            <StackList stack={stack} active={techFilter} onSelect={(t) => toggleTech(t, { scroll: true })} />
+          </Section>
+        ) : null}
+
+        <Contact />
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
+
+const fadeIn = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: { duration: 0.25, ease: EASE },
+};
+
+/* ------------------------------------------------------------------ */
+/* Header                                                              */
+/* ------------------------------------------------------------------ */
+
+function Header() {
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    <header
+      className={[
+        "sticky top-0 z-40 transition-colors duration-300",
+        scrolled
+          ? "border-b border-[var(--border)] bg-[rgba(7,8,10,0.78)] backdrop-blur-md"
+          : "border-b border-transparent",
+      ].join(" ")}
+    >
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+        <a href="#top" className="group flex items-center gap-3" aria-label="Troy Clarke, back to top">
+          <span className="grid h-9 w-9 place-items-center rounded-md bg-[var(--accent)] font-mono text-sm font-semibold text-[var(--accent-text)] transition-transform duration-300 group-hover:-rotate-6">
+            tc
+          </span>
+          <span className="leading-tight">
+            <span className="block text-[15px] font-semibold tracking-tight">Troy Clarke</span>
+            <span className="block font-mono text-[11px] text-[var(--text-muted)]">web · data · cloud</span>
+          </span>
+        </a>
+
+        <nav className="flex items-center gap-1 font-mono text-[13px] sm:gap-2">
+          {[
+            ["01", "work", "#work"],
+            ["02", "stack", "#stack"],
+            ["03", "contact", "#contact"],
+          ].map(([n, label, href]) => (
+            <a
+              key={href}
+              href={href}
+              className="hidden rounded-md px-2.5 py-1.5 text-[var(--nav-text)] transition-colors hover:text-[var(--nav-hover)] md:inline-block"
+            >
+              <span className="text-[var(--accent)]">{n}</span> {label}
+            </a>
+          ))}
+          <a
+            href={RESUME}
+            download
+            className="ml-2 inline-flex items-center gap-2 rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            <DownloadIcon />
+            résumé
+          </a>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Hero                                                                */
+/* ------------------------------------------------------------------ */
+
+function Hero({ projectCount, techCount }: { projectCount: number | null; techCount: number | null }) {
+  const [typed, setTyped] = useState(false);
+
+  return (
+    <section id="top" className="scroll-mt-24 pb-20 pt-14 md:pb-28 md:pt-24">
+      <div className="grid items-center gap-12 lg:grid-cols-12">
+        <motion.div
+          className="lg:col-span-7"
+          initial="hidden"
+          animate="show"
+          variants={stagger}
+        >
+          <motion.div variants={fadeUp}>
+            <span className="inline-flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 font-mono text-xs text-[var(--text-secondary)]">
+              <span className="status-dot relative h-2 w-2 rounded-full bg-[var(--accent)]" />
+              available for new projects
+            </span>
+          </motion.div>
+
+          <motion.h1
+            variants={fadeUp}
+            className="mt-7 text-balance text-[2.6rem] font-semibold leading-[1.02] tracking-[-0.035em] text-[var(--heading)] sm:text-6xl lg:text-[4.6rem]"
+          >
+            I build fast, reliable apps — from idea to{" "}
+            <span className="relative whitespace-nowrap text-[var(--accent)]">
+              production.
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 300 12"
+                preserveAspectRatio="none"
+                className="absolute -bottom-1 left-0 h-2.5 w-full text-[var(--accent)] opacity-60"
+              >
+                <path d="M2 9 Q 75 2 150 7 T 298 4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+              </svg>
+            </span>
+          </motion.h1>
+
+          <motion.p
+            variants={fadeUp}
+            className="mt-7 max-w-xl text-pretty text-lg leading-relaxed text-[var(--text-secondary)]"
+          >
+            Sharp UX, pragmatic architecture, and measurable outcomes. I'm a freelance developer working
+            across the web front end, data pipelines and the cloud plumbing that holds them together.
+          </motion.p>
+
+          <motion.div variants={fadeUp} className="mt-9 flex flex-wrap items-center gap-3">
+            <a
+              href="#contact"
+              className="group inline-flex items-center gap-2 rounded-md bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--accent-text)] shadow-[0_0_0_0_var(--accent-glow)] transition hover:shadow-[0_0_32px_-4px_var(--accent-glow)]"
+            >
+              Start a project
+              <ArrowIcon className="transition-transform group-hover:translate-x-0.5" />
+            </a>
+            <a
+              href="#work"
+              className="inline-flex items-center gap-2 rounded-md border border-[var(--border-strong)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] transition hover:border-[var(--text-secondary)] hover:bg-[var(--surface)]"
+            >
+              See the work
+            </a>
+          </motion.div>
+        </motion.div>
+
+        {/* Terminal card */}
+        <motion.div
+          className="lg:col-span-5"
+          initial={{ opacity: 0, y: 24, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.7, delay: 0.25, ease: EASE }}
+        >
+          <div className="frame-ticks overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.9)]">
+            <div className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]/80" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]/80" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]/80" />
+              <span className="ml-3 font-mono text-xs text-[var(--text-muted)]">~/tchq — zsh</span>
+            </div>
+            <div className="space-y-4 p-5 font-mono text-[13px] leading-relaxed sm:p-6">
+              <TermLine cmd={<Typewriter text="whoami" speed={70} startDelay={700} showCursor={false} onDone={() => setTyped(true)} />}>
+                {typed ? "troy clarke — full-stack developer" : null}
+              </TermLine>
+              <AnimatePresence>
+                {typed ? (
+                  <motion.div className="space-y-4" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.35, delayChildren: 0.3 } } }}>
+                    <motion.div variants={fadeUp}>
+                      <TermLine cmd="cat focus.txt">web apps · data pipelines · cloud infra</TermLine>
+                    </motion.div>
+                    <motion.div variants={fadeUp}>
+                      <TermLine cmd="ls projects/ | wc -l">
+                        <span className="text-[var(--accent)]">{projectCount ?? "…"}</span>
+                      </TermLine>
+                    </motion.div>
+                    <motion.div variants={fadeUp}>
+                      <TermLine cmd="uptime">replies within 1 business day</TermLine>
+                    </motion.div>
+                    <motion.div variants={fadeUp} className="text-[var(--text-muted)]">
+                      <span className="text-[var(--accent)]">❯</span>
+                      <span className="cursor-block" />
+                    </motion.div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Stats strip */}
+      <motion.dl
+        className="mt-20 grid grid-cols-2 divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]/60 md:grid-cols-4 md:divide-x"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.5, ease: EASE }}
+      >
+        <Stat label="projects shipped" value={projectCount === null ? "—" : pad2(projectCount)} />
+        <Stat label="tools in the stack" value={techCount === null ? "—" : pad2(techCount)} />
+        <Stat label="disciplines" value="03" hint="web · data · cloud" />
+        <Stat label="response time" value="<24h" />
+      </motion.dl>
+    </section>
+  );
+}
+
+function TermLine({ cmd, children }: { cmd: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-[var(--text-primary)]">
+        <span className="text-[var(--accent)]">❯</span> {cmd}
+      </div>
+      {children ? <div className="mt-1 text-[var(--text-secondary)]">{children}</div> : null}
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="border-[var(--border)] p-5 odd:border-r md:odd:border-r-0 [&:nth-child(-n+2)]:border-b md:[&:nth-child(-n+2)]:border-b-0 sm:p-6">
+      <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">{label}</dt>
+      <dd className="mt-2 text-3xl font-semibold tracking-tight text-[var(--heading)] sm:text-4xl">{value}</dd>
+      {hint ? <dd className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">{hint}</dd> : null}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Sections                                                            */
+/* ------------------------------------------------------------------ */
+
+function Section(props: {
+  id: string;
+  index: string;
+  label: string;
+  title: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <motion.section
+      id={props.id}
+      className="scroll-mt-24 border-t border-[var(--border)] py-20 md:py-24"
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-80px" }}
+      transition={{ duration: 0.6, ease: EASE }}
+    >
+      <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="font-mono text-xs text-[var(--text-muted)]">
+            <span className="text-[var(--accent)]">{props.index}</span> / {props.label}
+          </div>
+          <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-[var(--heading)] sm:text-[2.6rem]">
+            {props.title}
+          </h2>
+        </div>
+        {props.aside ? <div className="font-mono text-sm">{props.aside}</div> : null}
+      </div>
+      {props.children}
+    </motion.section>
+  );
+}
+
+function FilterBar({
+  stack,
+  active,
+  onSelect,
+}: {
+  stack: TechCount[];
+  active: string | null;
+  onSelect: (tech: string | null) => void;
+}) {
+  // Show the most-used tools, plus the active one if it's further down the list.
+  const top = stack.slice(0, 10).map((s) => s.tech);
+  if (active && !top.includes(active)) top.push(active);
+
+  return (
+    <div className="-mt-2 mb-8 flex flex-wrap gap-2 font-mono text-xs" role="toolbar" aria-label="Filter projects by tech">
+      <Chip active={active === null} onClick={() => onSelect(null)}>
+        all
+      </Chip>
+      {top.map((t) => (
+        <Chip key={t} active={active === t} onClick={() => onSelect(t)}>
+          {t}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={[
+        "rounded-md border px-3 py-1.5 transition",
+        active
+          ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)]"
+          : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]",
+      ].join(" ")}
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Project card                                                        */
+/* ------------------------------------------------------------------ */
+
+function ProjectThumbnail({ p }: { p: Project }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [p.thumbnail]);
+
+  if (p.thumbnail && !broken) {
+    return (
+      <img
+        src={p.thumbnail}
+        alt=""
+        loading="lazy"
+        onError={() => setBroken(true)}
+        className="h-full w-full object-cover transition duration-700 ease-out group-hover:scale-[1.04]"
+      />
+    );
+  }
+  return (
+    <div
+      className="flex h-full w-full items-center justify-center font-mono text-3xl font-semibold tracking-widest text-white/80 transition duration-700 group-hover:scale-[1.04]"
+      style={{ backgroundImage: placeholderGradient(p.id) }}
+      aria-hidden="true"
+    >
+      {initialsFrom(p.title)}
+    </div>
+  );
+}
+
+function ProjectCard({
+  p,
+  n,
+  techFilter,
+  onTechClick,
+}: {
+  p: Project;
+  n: number;
+  techFilter: string | null;
+  onTechClick: (tech: string) => void;
+}) {
+  return (
+    <motion.article
+      variants={fadeUp}
+      className="group relative flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] transition-colors duration-300 hover:border-[var(--border-strong)]"
+    >
+      <div className="relative aspect-[16/9] overflow-hidden border-b border-[var(--border)]">
+        <ProjectThumbnail p={p} />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+        <span className="absolute left-3 top-3 rounded bg-black/60 px-2 py-1 font-mono text-[11px] text-white/90 backdrop-blur">
+          {pad2(n)}
+        </span>
+        <div className="absolute right-3 top-3 flex gap-1.5">
+          {p.category ? (
+            <span className="rounded bg-black/60 px-2 py-1 font-mono text-[11px] uppercase tracking-wider text-white/90 backdrop-blur">
+              {p.category}
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <h3 className="text-xl font-semibold tracking-tight text-[var(--heading)]">{p.title}</h3>
+        <p className="mt-2 text-[15px] leading-relaxed text-[var(--text-secondary)]">{p.summary}</p>
+
+        <div className="mt-5 flex flex-wrap gap-1.5">
+          {p.tech.slice(0, 6).map((t) => {
+            const active = techFilter === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => onTechClick(t)}
+                aria-pressed={active}
+                className={[
+                  "rounded border px-2 py-0.5 font-mono text-[11px] transition",
+                  active
+                    ? "border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent)]"
+                    : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--accent)] hover:text-[var(--accent)]",
+                ].join(" ")}
+              >
+                {t}
+              </button>
+            );
+          })}
+          {p.tech.length > 6 ? (
+            <span className="px-1 py-0.5 font-mono text-[11px] text-[var(--text-muted)]">+{p.tech.length - 6}</span>
+          ) : null}
+        </div>
+
+        {p.href || p.github ? (
+          <div className="mt-auto flex gap-2 pt-6 font-mono text-xs">
+            {p.href ? (
+              <a
+                href={p.href}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[var(--text-primary)] px-3 py-1.5 font-medium text-[var(--bg)] transition hover:bg-[var(--accent)]"
+              >
+                live <ExternalIcon />
+              </a>
+            ) : null}
+            {p.github ? (
+              <a
+                href={p.github}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`${p.title} source on GitHub`}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-[var(--text-primary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                <GithubIcon /> code
+              </a>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </motion.article>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Tech stack                                                          */
+/* ------------------------------------------------------------------ */
+
+function StackList({
+  stack,
+  active,
+  onSelect,
+}: {
+  stack: TechCount[];
+  active: string | null;
+  onSelect: (tech: string) => void;
+}) {
+  const max = stack[0]?.count ?? 1;
+  return (
+    <ul className="grid gap-x-8 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+      {stack.map(({ tech, count }) => {
+        const on = active === tech;
+        return (
+          <li key={tech}>
+            <button
+              type="button"
+              onClick={() => onSelect(tech)}
+              aria-pressed={on}
+              aria-label={`${tech}, used in ${count} project${count === 1 ? "" : "s"}`}
+              className={[
+                "group grid w-full grid-cols-[1fr_auto] items-center gap-x-4 rounded-md px-3 py-2.5 text-left font-mono text-[13px] transition",
+                on ? "bg-[var(--accent-dim)]" : "hover:bg-[var(--surface)]",
+              ].join(" ")}
+            >
+              <span className={on ? "text-[var(--accent)]" : "text-[var(--text-primary)] group-hover:text-[var(--accent)]"}>
+                {tech}
+              </span>
+              <span className="text-[var(--text-muted)]">{pad2(count)}</span>
+              <span className="col-span-2 mt-2 block h-[3px] overflow-hidden rounded-full bg-[var(--border)]">
+                <span
+                  className="block h-full rounded-full bg-[var(--accent)] transition-opacity"
+                  style={{ width: `${Math.max(8, (count / max) * 100)}%`, opacity: on ? 1 : 0.55 }}
+                />
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Contact                                                             */
+/* ------------------------------------------------------------------ */
+
+function Contact() {
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const baseUrl = import.meta.env.VITE_API_PROXY_TARGET || "";
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formEl = e.currentTarget;
-    setContactError(null);
+    setError(null);
     setSent(false);
     setSending(true);
     try {
       const form = new FormData(formEl);
-      const payload = {
+      await apiPostJson<ContactOut>(`${baseUrl}/api/contact`, {
         name: String(form.get("name") ?? "").trim(),
         email: String(form.get("email") ?? "").trim(),
         message: String(form.get("message") ?? "").trim(),
-      };
-      await apiPostJson<ContactOut>(`${baseUrl}/api/contact`, payload);
+      });
       formEl.reset();
       setSent(true);
     } catch (err) {
-      setContactError(err instanceof Error ? err.message : "Could not send message");
+      setError(err instanceof Error ? err.message : "Could not send message");
     } finally {
       setSending(false);
     }
   }
 
   return (
-    <div className="relative z-0 min-h-dvh overflow-hidden bg-gradient-to-b from-[var(--bg-from)] via-[var(--bg-via)] to-[var(--bg-to)] text-[var(--text-primary)] transition-colors duration-500">
-      <WaterOverlay />
-      <div className="mx-auto max-w-5xl px-6 py-10">
-        <Header />
+    <Section id="contact" index="03" label="contact" title="Let's build something.">
+      <div className="grid gap-10 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <p className="max-w-md text-lg leading-relaxed text-[var(--text-secondary)]">
+            Have an idea, a product that needs to ship, or a system that needs untangling? Tell me about it and
+            I'll get back to you within one business day.
+          </p>
 
-        <main className="mt-10 space-y-16">
-          <Hero />
+          <dl className="mt-10 divide-y divide-[var(--border)] border-y border-[var(--border)] font-mono text-sm">
+            <ContactRow label="email">
+              <a href={`mailto:${EMAIL}`} className="text-[var(--text-primary)] underline decoration-[var(--border-strong)] underline-offset-4 transition hover:text-[var(--accent)] hover:decoration-[var(--accent)]">
+                {EMAIL}
+              </a>
+            </ContactRow>
+            <ContactRow label="github">
+              <a href={GITHUB} target="_blank" rel="noreferrer" className="text-[var(--text-primary)] transition hover:text-[var(--accent)]">
+                troyclarke69 ↗
+              </a>
+            </ContactRow>
+            <ContactRow label="linkedin">
+              <a href={LINKEDIN} target="_blank" rel="noreferrer" className="text-[var(--text-primary)] transition hover:text-[var(--accent)]">
+                troy-clarke ↗
+              </a>
+            </ContactRow>
+            <ContactRow label="résumé">
+              <a href={RESUME} download className="text-[var(--text-primary)] transition hover:text-[var(--accent)]">
+                download pdf ↓
+              </a>
+            </ContactRow>
+          </dl>
+        </div>
 
-          <Section
-            title="Featured work"
-            subtitle={
-              techFilter ? (
-                <span className="inline-flex items-center gap-1.5">
-                  Filtered by{" "}
-                  <span className="font-medium text-[var(--text-primary)]">{techFilter}</span>
-                  <button
-                    type="button"
-                    onClick={() => setTechFilter(null)}
-                    className="ml-1 text-[var(--text-primary)] underline decoration-[var(--border)] underline-offset-4 transition hover:decoration-[var(--text-primary)]"
-                  >
-                    Clear
-                  </button>
-                </span>
-              ) : (
-                "Selected projects"
-              )
-            }
+        <div className="lg:col-span-7">
+          <form
+            onSubmit={onSubmit}
+            aria-label="Contact form"
+            className="frame-ticks overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--surface)]"
           >
-            <AnimatePresence mode="wait">
-              {loadError ? (
-                <motion.div key="error" {...fadeIn()}>
-                  <Callout title="API error" body={loadError} />
-                </motion.div>
-              ) : !data ? (
-                <motion.div key="skeleton" {...fadeIn()}>
-                  <SkeletonGrid />
-                </motion.div>
-              ) : visibleProjects.length === 0 ? (
-                <motion.div key="empty-filter" {...fadeIn()}>
-                  <Muted>No projects use {techFilter}.</Muted>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key={`projects-${techFilter ?? "all"}`}
-                  className="grid gap-4 md:grid-cols-2"
-                  variants={staggerGrid}
-                  initial="hidden"
-                  animate="show"
-                >
-                  {/* {(featured.length ? featured : data.projects).map((p) => ( */}
-                  {visibleProjects.map((p) => (
-                    <ProjectCard key={p.id} p={p} techFilter={techFilter} onTechClick={toggleTech} />
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Section>
-
-          <TechStackSection stack={stack} techFilter={techFilter} onTechClick={toggleTech} />
-
-          {/* Bio section hidden for now (originally meant as "testimonials" --
-              may revisit later). Left in place, not deleted, so it's a
-              one-line uncomment to bring back along with the nav link in
-              Header() below.
-          <Section title="Bio" subtitle="Achievements, background, and skills">
-            <AnimatePresence mode="wait">
-              {!data ? (
-                <motion.div key="skeleton" {...fadeIn()}>
-                  <SkeletonLines />
-                </motion.div>
-              ) : data.testimonials.length === 0 ? (
-                <motion.div key="empty" {...fadeIn()}>
-                  <Muted>Coming soon.</Muted>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="testimonials"
-                  className="grid gap-4 md:grid-cols-1"
-                  variants={staggerGrid}
-                  initial="hidden"
-                  animate="show"
-                >
-                  {data.testimonials.map((t) => (
-                    <TestimonialCard key={t.id} t={t} />
-                  ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Section>
-          */}
-
-          <Section title="Contact" subtitle="Tell me about your project">
-            <div className="grid gap-6 md:grid-cols-5">
-              <div className="md:col-span-2">
-                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-colors duration-500">
-                  <div className="text-sm text-[var(--text-secondary)]">
-                    Email me instead?{" "}
-                    <a
-                      className="text-[var(--text-primary)] underline decoration-[var(--border)] underline-offset-4 hover:decoration-[var(--text-primary)]"
-                      href="mailto:teclarke@rogers.com"
-                    >
-                      teclarke@rogers.com
-                    </a>
-                  </div>
-                  <div className="mt-2 text-sm text-[var(--text-muted)]">
-                    Typical response time: 1 business day.
-                  </div>
-                </div>
-              </div>
-
-              <form
-                className="md:col-span-3"
-                onSubmit={onSubmitContact}
-                aria-label="Contact form"
-              >
-                <div className="grid gap-4">
-                  <Input
-                    label=""
-                    name="name"
-                    placeholder="name"
-                    minLength={2}
-                    maxLength={120}
-                    required
-                  />
-                  <Input
-                    label=""
-                    name="email"
-                    placeholder="email"
-                    type="email"
-                    required
-                  />
-                  <div className="grid gap-2">
-                    <Textarea
-                      label=""
-                      name="message"
-                      placeholder="What do you have in mind?"
-                      minLength={10}
-                      required
-                    />
-                    <p className="text-xs text-[var(--text-muted)]">At least 10 characters.</p>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <motion.button
-                      type="submit"
-                      disabled={sending}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      className="inline-flex items-center justify-center rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-text)] transition disabled:opacity-60"
-                    >
-                      {sending ? "Sending…" : "Send message"}
-                    </motion.button>
-                    <AnimatePresence>
-                      {sent ? (
-                        <motion.span
-                          initial={{ opacity: 0, y: -4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0 }}
-                          className="text-sm text-[var(--text-secondary)]"
-                        >
-                          Thanks!
-                        </motion.span>
-                      ) : null}
-                    </AnimatePresence>
-                    {contactError ? (
-                      <span className="text-sm text-[var(--danger-text)]">{contactError}</span>
-                    ) : null}
-                  </div>
-                </div>
-              </form>
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-5 py-3 font-mono text-xs text-[var(--text-muted)]">
+              <span>new_message.sh</span>
+              <span className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" /> ready
+              </span>
             </div>
-          </Section>
-        </main>
-
-        <Footer />
-      </div>
-    </div>
-  );
-}
-
-function fadeIn() {
-  return {
-    initial: { opacity: 0 },
-    animate: { opacity: 1 },
-    exit: { opacity: 0 },
-    transition: { duration: 0.3, ease: EASE },
-  };
-}
-
-function Header() {
-  return (
-    <header className="flex items-center justify-between">
-      <div className="flex items-center gap-3">
-        <motion.div
-          className="h-10 w-10 rounded-3xl bg-gradient-to-br from-[var(--logo-from)] via-[var(--logo-via)] to-[var(--logo-to)] transition-colors duration-500"
-          whileHover={{ rotate: 8, scale: 1.08 }}
-          transition={{ type: "spring", stiffness: 300, damping: 15 }}
-        />
-        <div>
-          <div className="text-md font-medium">Troy Clarke</div>
-          <div className="text-sm text-[var(--text-secondary)]">Web | Data | Cloud</div>
+            <div className="grid gap-5 p-5 sm:p-6">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Input label="name" name="name" placeholder="Jane Doe" autoComplete="name" minLength={2} maxLength={120} required />
+                <Input label="email" name="email" type="email" placeholder="jane@company.com" autoComplete="email" required />
+              </div>
+              <Textarea
+                label="message"
+                name="message"
+                placeholder="What are you building, and where can I help?"
+                minLength={10}
+                required
+              />
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="submit"
+                  disabled={sending}
+                  className="group inline-flex items-center gap-2 rounded-md bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--accent-text)] transition hover:shadow-[0_0_32px_-4px_var(--accent-glow)] disabled:opacity-60"
+                >
+                  {sending ? "Sending…" : "Send message"}
+                  {!sending ? <ArrowIcon className="transition-transform group-hover:translate-x-0.5" /> : null}
+                </button>
+                <AnimatePresence>
+                  {sent ? (
+                    <motion.span
+                      initial={{ opacity: 0, x: -6 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0 }}
+                      className="font-mono text-xs text-[var(--accent)]"
+                      role="status"
+                    >
+                      ✓ sent. talk soon.
+                    </motion.span>
+                  ) : null}
+                </AnimatePresence>
+                {error ? (
+                  <span className="font-mono text-xs text-[var(--danger-text)]" role="alert">
+                    ✗ {error}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </form>
         </div>
       </div>
-
-      <div className="flex items-center gap-5">
-        <nav className="hidden items-center gap-6 text-sm text-[var(--nav-text)] md:flex">
-          <a className="transition-colors hover:text-[var(--nav-hover)]" href="#work">
-            Work
-          </a>
-          {/* Bio nav link hidden along with the Bio section above.
-          <a className="transition-colors hover:text-[var(--nav-hover)]" href="#testimonials">
-            Bio
-          </a>
-          */}
-          <a className="transition-colors hover:text-[var(--nav-hover)]" href="#contact">
-            Contact
-          </a>
-          <a
-            className="flex items-center gap-1.5 transition-colors hover:text-[var(--nav-hover)]"
-            href="/Troy_Clarke_Resume.pdf"
-            download
-          >
-            <DownloadIcon />
-            Résumé
-          </a>
-        </nav>
-        <ThemeSwitcher />
-      </div>
-    </header>
+    </Section>
   );
 }
 
-function Hero() {
-  const [headingDone, setHeadingDone] = useState(false);
-  const [subtitleDone, setSubtitleDone] = useState(false);
-
+function ContactRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, ease: EASE }}
-      className="rounded-3xl border border-[var(--border)] bg-gradient-to-b from-[var(--surface)] to-transparent p-8 transition-colors duration-500"
-    >
-      <div className="max-w-2xl">
-        <h1 className="text-balance text-3xl font-semibold leading-tight text-[var(--heading)] md:text-4xl">
-          <Typewriter text={HERO_HEADING} speed={115} startDelay={250} onDone={() => setHeadingDone(true)} />
-        </h1>
-        <p className="mt-4 min-h-[1.5em] text-pretty text-[var(--heading-soft)]">
-          {headingDone ? (
-            <Typewriter
-              text={HERO_SUBTITLE}
-              speed={110}
-              startDelay={350}
-              onDone={() => setSubtitleDone(true)}
-            />
-          ) : null}
-        </p>
-
-        <motion.div
-          className="mt-6 flex flex-wrap gap-3"
-          initial={{ opacity: 0, y: 8 }}
-          animate={subtitleDone ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
-          transition={{ duration: 0.7, ease: EASE }}
-        >
-          <motion.a
-            href="#contact"
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
-            className="inline-flex items-center justify-center rounded-xl bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-text)] transition"
-          >
-            Work with me
-          </motion.a>
-          <motion.a
-            href="#work"
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
-            className="inline-flex items-center justify-center rounded-xl border border-[var(--border)] bg-transparent px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition hover:bg-[var(--surface)]"
-          >
-            See my work
-          </motion.a>
-        </motion.div>
-      </div>
-    </motion.section>
-  );
-}
-
-function Section(props: {
-  title: string;
-  subtitle?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const id = props.title.toLowerCase().includes("work")
-    ? "work"
-    : props.title.toLowerCase().includes("testimonial")
-      ? "testimonials"
-      : props.title.toLowerCase().includes("bio")
-        ? "testimonials"
-        : props.title.toLowerCase().includes("contact")
-          ? "contact"
-          : undefined;
-
-  return (
-    <motion.section
-      id={id}
-      className="scroll-mt-8"
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-80px" }}
-      transition={{ duration: 0.5, ease: EASE }}
-    >
-      <div className="flex items-baseline justify-between gap-4">
-        <h1 className="text-lg font-semibold text-[var(--heading-soft)]">{props.title}</h1>
-        {props.subtitle ? (
-          <div className="text-sm text-[var(--text-muted)]">{props.subtitle}</div>
-        ) : null}
-      </div>
-      <div className="mt-5">{props.children}</div>
-    </motion.section>
-  );
-}
-
-function ProjectThumbnail({ p }: { p: Project }) {
-  const [broken, setBroken] = useState(false);
-
-  // If a project's thumbnail URL changes (e.g. edited in Admin), give the
-  // new one a fresh chance to load instead of staying stuck on the old
-  // failure.
-  useEffect(() => {
-    setBroken(false);
-  }, [p.thumbnail]);
-
-  if (p.thumbnail && !broken) {
-    return (
-      <div className="mb-4 aspect-[16/9] w-full overflow-hidden rounded-xl border border-[var(--border)]">
-        <img
-          src={p.thumbnail}
-          alt={`${p.title} thumbnail`}
-          loading="lazy"
-          onError={() => setBroken(true)}
-          className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="mb-4 flex aspect-[16/9] w-full items-center justify-center overflow-hidden rounded-xl border border-[var(--border)] text-lg font-semibold tracking-wide text-white/80 transition-transform duration-500 group-hover:scale-105"
-      style={{ backgroundImage: placeholderGradient(p.id) }}
-      aria-hidden="true"
-    >
-      {initialsFrom(p.title)}
+    <div className="flex items-center justify-between gap-4 py-3.5">
+      <dt className="text-[var(--text-muted)]">{label}</dt>
+      <dd className="truncate">{children}</dd>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Bits                                                                */
+/* ------------------------------------------------------------------ */
+
+function SkeletonGrid() {
+  return (
+    <div className="grid gap-5 md:grid-cols-2">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="aspect-[16/9] animate-pulse bg-[var(--surface-strong)]" />
+          <div className="space-y-3 p-6">
+            <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--surface-strong)]" />
+            <div className="h-3 w-5/6 animate-pulse rounded bg-[var(--surface-strong)]" />
+            <div className="h-3 w-2/3 animate-pulse rounded bg-[var(--surface-strong)]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Callout({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-5 font-mono text-sm">
+      <div className="text-[var(--danger-text)]">✗ {title}</div>
+      <div className="mt-1 text-[var(--danger-text)] opacity-80">{body}</div>
+    </div>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="relative border-t border-[var(--border)]">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-10 font-mono text-xs text-[var(--text-muted)] sm:px-8 md:flex-row md:items-center md:justify-between">
+        <div>
+          © {new Date().getFullYear()} Troy Clarke. Grab the{" "}
+          <a href={SOURCE} target="_blank" rel="noreferrer" className="text-[var(--text-secondary)] underline decoration-[var(--border-strong)] underline-offset-4 transition hover:text-[var(--accent)]">
+            source code
+          </a>{" "}
+          but don't sell my data.
+        </div>
+        <div className="flex gap-5">
+          <a href={GITHUB} target="_blank" rel="noreferrer" className="transition hover:text-[var(--accent)]">github</a>
+          <a href={LINKEDIN} target="_blank" rel="noreferrer" className="transition hover:text-[var(--accent)]">linkedin</a>
+          <Link to="/admin" className="transition hover:text-[var(--accent)]">admin</Link>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function ArrowIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={["h-4 w-4", className ?? ""].join(" ")}>
+      <path d="M3 8h10M9 4l4 4-4 4" />
+    </svg>
+  );
+}
+
+function ExternalIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-3 w-3">
+      <path d="M6 3h7v7M13 3 4 12" />
+    </svg>
   );
 }
 
@@ -491,238 +843,10 @@ function GithubIcon() {
 
 function DownloadIcon() {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="h-3.5 w-3.5"
-    >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5">
       <path d="M12 3v12" />
       <path d="M7 10l5 5 5-5" />
       <path d="M4 19h16" />
     </svg>
-  );
-}
-
-function ProjectCard({
-  p,
-  techFilter,
-  onTechClick,
-}: {
-  p: Project;
-  techFilter: string | null;
-  onTechClick: (tech: string) => void;
-}) {
-  return (
-    <motion.div
-      variants={fadeUp}
-      whileHover={{ y: -4 }}
-      transition={{ type: "spring", stiffness: 260, damping: 20 }}
-      className="group rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-colors duration-500 hover:bg-[var(--surface-strong)]"
-    >
-      <ProjectThumbnail p={p} />
-
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          {p.category ? (
-            <span className="mb-1.5 inline-block rounded-full bg-[var(--badge-bg)] px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-[var(--badge-text)]">
-              {p.category}
-            </span>
-          ) : null}
-          <h2 className="text-[var(--heading)]">{p.title}</h2>
-          <div className="mt-1 text-sm text-[var(--text-secondary)]">{p.summary}</div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {p.github ? (
-            <a
-              href={p.github}
-              className="flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-transparent px-3 py-1 text-xs text-[var(--text-primary)] transition hover:bg-[var(--surface-strong)]"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="View source on GitHub"
-            >
-              <GithubIcon />
-              Code
-            </a>
-          ) : null}
-          {p.href ? (
-            <a
-              href={p.href}
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--text-primary)] transition hover:bg-[var(--surface-strong)]"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Visit
-            </a>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {p.tech.slice(0, 6).map((t) => {
-          const active = techFilter === t;
-          return (
-            <button
-              key={t}
-              type="button"
-              onClick={() => onTechClick(t)}
-              aria-pressed={active}
-              className={`rounded-full border px-2.5 py-1 text-xs transition ${
-                active
-                  ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)]"
-                  : "border-[var(--border)] bg-[var(--badge-bg)] text-[var(--badge-text)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
-              }`}
-            >
-              {t}
-            </button>
-          );
-        })}
-      </div>
-    </motion.div>
-  );
-}
-
-function TechStackSection({
-  stack,
-  techFilter,
-  onTechClick,
-}: {
-  stack: TechCount[];
-  techFilter: string | null;
-  onTechClick: (tech: string, opts?: { scroll?: boolean }) => void;
-}) {
-  if (stack.length === 0) return null;
-
-  return (
-    <Section title="Tech stack" subtitle={`${stack.length} tools across all projects`}>
-      <p className="-mt-2 mb-4 max-w-2xl text-sm text-[var(--text-muted)]">
-        Taken from each project's tech tags, with how many projects use each. Select one to
-        filter the projects above.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {stack.map(({ tech, count }) => {
-          const active = techFilter === tech;
-          return (
-            <button
-              key={tech}
-              type="button"
-              onClick={() => onTechClick(tech, { scroll: true })}
-              aria-pressed={active}
-              aria-label={`${tech}, used in ${count} project${count > 1 ? "s" : ""}`}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-mono text-xs transition ${
-                active
-                  ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-text)]"
-                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] hover:border-[var(--accent)] hover:text-[var(--accent)]"
-              }`}
-            >
-              {tech}
-              <span className={active ? "opacity-80" : "text-[var(--text-muted)]"}>{count}</span>
-            </button>
-          );
-        })}
-      </div>
-    </Section>
-  );
-}
-
-function TestimonialCard({ t }: { t: Testimonial }) {
-  return (
-    <motion.figure
-      variants={fadeUp}
-      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 transition-colors duration-500"
-    >
-      <span className="text-[var(--heading)]">{t.name}</span>
-      <blockquote className="text-sm text-[var(--text-secondary)]">{t.quote}</blockquote>
-      <figcaption className="mt-4 text-sm text-[var(--text-secondary)]">
-        {t.role || t.company ? (
-          <>
-            {" "}
-            — {t.role ? t.role : null}
-            {t.role && t.company ? ", " : null}
-            {t.company ? t.company : null}
-          </>
-        ) : null}
-      </figcaption>
-    </motion.figure>
-  );
-}
-
-function SkeletonGrid() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div
-          key={i}
-          className="h-28 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
-        />
-      ))}
-    </div>
-  );
-}
-
-function SkeletonLines() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <div className="h-3 w-3/4 animate-pulse rounded bg-[var(--surface-strong)]" />
-          <div className="mt-3 h-3 w-5/6 animate-pulse rounded bg-[var(--surface-strong)]" />
-          <div className="mt-3 h-3 w-2/3 animate-pulse rounded bg-[var(--surface-strong)]" />
-          <div className="mt-5 h-3 w-1/3 animate-pulse rounded bg-[var(--surface-strong)]" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Callout({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-5">
-      <div className="text-sm font-medium text-[var(--danger-text)]">{title}</div>
-      <div className="mt-1 text-sm text-[var(--danger-text)] opacity-80">{body}</div>
-    </div>
-  );
-}
-
-function Muted({ children }: { children: React.ReactNode }) {
-  return <div className="text-sm text-[var(--text-muted)]">{children}</div>;
-}
-
-function Footer() {
-  return (
-    <footer className="mt-16 border-t border-[var(--border)] pt-8 text-sm text-[var(--nav-text)]">
-      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
-        <div>© {new Date().getFullYear()} Troy Clarke.
-          Grab the  <a className="transition-colors hover:text-[var(--nav-hover)]" href="https://github.com/troyclarke69/tchq"
-            target="_blank"
-            rel="noreferrer"
-          >
-            source code&nbsp;
-          </a>
-           but don't sell my data.
-        </div>
-
-        <div className="flex gap-4">
-          <a className="transition-colors hover:text-[var(--nav-hover)]" href="https://github.com/troyclarke69"
-            target="_blank"
-            rel="noreferrer"
-          >
-            GitHub
-          </a>
-          <a className="transition-colors hover:text-[var(--nav-hover)]" href="https://www.linkedin.com/in/troy-clarke-6752ba9/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            LinkedIn
-          </a>
-          <Link className="transition-colors hover:text-[var(--nav-hover)]" to="/admin">
-            Admin
-          </Link>
-        </div>
-      </div>
-    </footer>
   );
 }

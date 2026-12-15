@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { apiDelete, apiGetJson, apiPostJson, apiPutJson } from "../api";
 import { clearAdminToken, getAdminToken, setAdminToken } from "../auth";
 import { Checkbox, Input, Textarea } from "../components/FormFields";
-import ThemeSwitcher from "../components/ThemeSwitcher";
 import type { Project, Testimonial, TokenResponse } from "../types";
 
 const CATEGORY_SUGGESTIONS = ["Data", "Full stack", ".NET", "Frontend", "Backend", "Cloud", "DevOps"];
@@ -207,7 +206,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-[var(--bg-from)] via-[var(--bg-via)] to-[var(--bg-to)] text-[var(--text-primary)] transition-colors duration-500">
+    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
       <div className="mx-auto max-w-5xl px-6 py-10">
         <header className="flex items-center justify-between gap-4">
           <div>
@@ -215,7 +214,6 @@ export default function AdminPage() {
             <p className="mt-1 text-sm text-[var(--text-muted)]">Manage portfolio content</p>
           </div>
           <div className="flex items-center gap-3 text-sm">
-            <ThemeSwitcher />
             <Link className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]" to="/">
               ← Portfolio
             </Link>
