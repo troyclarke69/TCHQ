@@ -94,7 +94,7 @@ export default function PortfolioPage() {
       <Header />
 
       <main className="relative mx-auto max-w-6xl px-5 sm:px-8">
-        <Hero projectCount={projects ? ordered.length : null} techCount={projects ? stack.length : null} />
+        <Hero />
 
         <Section id="work" index="01" label="work" title="Selected work"
           aside={
@@ -238,7 +238,7 @@ function Header() {
 /* Hero                                                                */
 /* ------------------------------------------------------------------ */
 
-function Hero({ projectCount, techCount }: { projectCount: number | null; techCount: number | null }) {
+function Hero() {
   return (
     <section id="top" className="scroll-mt-24 pb-20 pt-14 md:pb-28 md:pt-24">
       <div>
@@ -300,29 +300,7 @@ function Hero({ projectCount, techCount }: { projectCount: number | null; techCo
 
       </div>
 
-      {/* Stats strip */}
-      <motion.dl
-        className="mt-20 grid grid-cols-2 divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]/60 md:grid-cols-4 md:divide-x"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.5, ease: EASE }}
-      >
-        <Stat label="projects shipped" value={projectCount === null ? "—" : pad2(projectCount)} />
-        <Stat label="tools in the stack" value={techCount === null ? "—" : pad2(techCount)} />
-        <Stat label="disciplines" value="03" hint="web · data · cloud" />
-        <Stat label="response time" value="<24h" />
-      </motion.dl>
     </section>
-  );
-}
-
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="border-[var(--border)] p-5 odd:border-r md:odd:border-r-0 [&:nth-child(-n+2)]:border-b md:[&:nth-child(-n+2)]:border-b-0 sm:p-6">
-      <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">{label}</dt>
-      <dd className="mt-2 text-3xl font-semibold tracking-tight text-[var(--heading)] sm:text-4xl">{value}</dd>
-      {hint ? <dd className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">{hint}</dd> : null}
-    </div>
   );
 }
 
